@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electrical Energy Measurement Simulation (Realistic)</title>
+    <style>
+        :root {
+            --primary-color: #005a9c;
+            --secondary-color: #f0f8ff;
+            --border-color: #b0c4de;
+            --text-color: #333;
+            --highlight-color: #d9534f;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f4f7f9;
+            color: var(--text-color);
+            line-height: 1.6;
+            margin: 0;
+            padding: 1rem;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 {
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--secondary-color);
+            padding-bottom: 0.5rem;
+        }
+        .main-layout {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+        }
+        .simulation-panel, .guide-panel {
+            flex: 1;
+            min-width: 320px;
+        }
+        .control-group {
+            background-color: var(--secondary-color);
+            padding: 1rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border-color);
+        }
+        .control-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: bold;
+        }
+        select, button {
+            width: 100%;
+            padding: 0.75rem;
+            font-size: 1rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            background-color: white;
+            cursor: pointer;
+        }
+        button {
+            margin-top: 1rem;
+            color: white;
+            font-weight: bold;
+            border: none;
+            transition: background-color 0.3s;
+        }
+        #startStopBtn { background-color: #5cb85c; }
+        #startStopBtn.running { background-color: var(--highlight-color); }
+        #resetBtn { background-color: #f0ad4e; }
+        
+        /* --- Energy Meter Styles --- */
+        .meter-container {
+            background: #d1d5db; /* Gray Casing */
+            border: 1px solid #6b7280;
+            border-radius: 8px;
+            padding: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2), inset 0 2px 4px rgba(255,255,255,0.5);
+            margin-top: 1.5rem;
+        }
+        .meter-face {
+            background: #f5f5dc; /* Beige Faceplate */
+            border: 2px solid #4a4a4a;
+            border-radius: 4px;
+            padding: 1.5rem 1rem;
+            position: relative;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.15);
+        }
+        .screw {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #888;
+            border-radius: 50%;
+            box-shadow: inset 0 0 2px rgba(0,0,0,0.5);
+        }
+        .screw.top-left { top: 8px; left: 8px; }
+        .screw.top-right { top: 8px; right: 8px; }
+        .screw.bottom-left { bottom: 8px; left: 8px; }
+        .screw.bottom-right { bottom: 8px; right: 8px; }
+
+        .meter-title {
+            text-align: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 0.5rem;
+        }
+
+        .meter-display {
+            display: flex;
+            justify-content: center;
+            gap: 2px;
+            background: #333;
+            border: 2px solid #555;
+            border-radius: 4px;
+            padding: 4px;
+            margin: 0 auto 1rem auto;
+            width: fit-content;
+        }
+        .digit-box {
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            font-size: 1.8rem;
+            color: #333;
+            background: #fff;
+            padding: 0.2rem 0.5rem;
+            border-radius: 2px;
+            line-height: 1.2;
+        }
+        .digit-box.decimal {
+            background: var(--highlight-color);
+            color: white;
+        }
+
+        .disk-window {
+            position: relative;
+            width: 150px;
+            height: 150px;
+            margin: 0 auto;
+            border: 2px solid #888;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .pointer {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 6px solid transparent;
+            border-right: 6px solid transparent;
+            border-top: 10px solid var(--highlight-color);
+            z-index: 3;
+        }
+        .meter-disk-wrapper {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 120px;
+            height: 120px;
+        }
+        #meterDisk {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, #f0f0f0 20%, #c0c0c0 80%, #a0a0a0 100%);
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5), inset 0 0 15px rgba(0,0,0,0.3);
+            position: relative;
+        }
+        #diskMark {
+            position: absolute;
+            width: 10px;
+            height: 16px;
+            background-color: #111;
+            top: 50%;
+            left: 5px;
+            transform: translateY(-50%);
+            border-radius: 2px;
+        }
+        .meter-specs {
+            text-align: center;
+            margin-top: 1rem;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9rem;
+            color: #444;
+        }
+        .meter-specs p {
+            margin: 0.2rem 0;
+            font-weight: bold;
+        }
+        /* --- End of Meter Styles --- */
+
+        .stopwatch-display {
+            font-size: 2.5rem;
+            font-family: 'Courier New', Courier, monospace;
+            text-align: center;
+            background: #333;
+            color: #0f0;
+            padding: 1rem;
+            border-radius: 5px;
+            margin-top: 1rem;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+        th, td {
+            border: 1px solid var(--border-color);
+            padding: 0.75rem;
+            text-align: left;
+        }
+        th {
+            background-color: var(--secondary-color);
+        }
+        td:first-child {
+            font-weight: bold;
+            background-color: #f9f9f9;
+        }
+        .formula {
+            background: #eef;
+            padding: 1rem;
+            border-left: 4px solid var(--primary-color);
+            margin: 1rem 0;
+            font-family: 'Courier New', Courier, monospace;
+            overflow-x: auto;
+        }
+        @media (max-width: 768px) {
+            .main-layout {
+                flex-direction: column;
+            }
+            .container {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Class Activity: Measuring Electrical Energy Consumption (Joules) - Interactive Simulator</h1>
+    <div class="main-layout">
+        <div class="simulation-panel">
+            <h2>Simulation Panel</h2>
+            
+            <div class="control-group">
+                <label for="applianceSelect">1. Select Appliance</label>
+                <select id="applianceSelect">
+                    <option value="40">40W Fluorescent Lamp</option>
+                    <option value="100" selected>100W Incandescent Lamp</option>
+                    <option value="200">200W Small Electric Cup</option>
+                    <option value="1000">1000W Electric Kettle</option>
+                    <option value="2500">2500W Heater</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="meterSelect">2. Select Meter Constant</label>
+                <select id="meterSelect">
+                    <option value="600">600 r/(kW·h)</option>
+                    <option value="1200">1200 r/(kW·h)</option>
+                    <option value="3000">3000 r/(kW·h)</option>
+                </select>
+            </div>
+
+            <div class="meter-container">
+                <div class="meter-face">
+                    <div class="screw top-left"></div>
+                    <div class="screw top-right"></div>
+                    <div class="screw bottom-left"></div>
+                    <div class="screw bottom-right"></div>
+                    
+                    <h3 class="meter-title">Single-Phase Energy Meter</h3>
+
+                    <div class="meter-display" id="energyDisplay">
+                        <!-- Digits will be generated by JS -->
+                    </div>
+
+                    <div class="disk-window">
+                        <div class="pointer"></div>
+                        <div class="meter-disk-wrapper">
+                            <div id="meterDisk">
+                                <div id="diskMark"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="meter-specs">
+                        <p id="meterConstantDisplay">600 r/(kW·h)</p>
+                        <p>220V 10(40)A 50Hz</p>
+                        <p>Revolutions: <span id="revolutionsDisplay">0.00</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="stopwatch-display" id="stopwatch">00:00.0</div>
+
+            <button id="startStopBtn">Start Switch</button>
+            <button id="resetBtn">Reset Experiment</button>
+        </div>
+
+        <div class="guide-panel">
+            <h2>Guide & Data Log</h2>
+            <h3>Instructions</h3>
+            <ol>
+                <li>Select an appliance and a meter constant in the "Simulation Panel" on the left.</li>
+                <li>Click the "Start Switch" button. The simulation begins, the stopwatch starts, and the meter disk begins to rotate.</li>
+                <li>Observe the disk's rotation. Let it complete several revolutions (more revolutions lead to smaller errors).</li>
+                <li>Click the button again (now labeled "Stop Switch") to pause the simulation.</li>
+                <li>The "Data Log Table" and "Calculation Process" below will be automatically populated with the data from this run.</li>
+                <li>Analyze the data and compare the theoretical and measured values.</li>
+                <li>Click "Reset Experiment" to clear all data and start a new measurement.</li>
+            </ol>
+
+            <h3>Data Log Table</h3>
+            <table>
+                <tr>
+                    <th>Item</th>
+                    <th>Value</th>
+                </tr>
+                <tr>
+                    <td>Appliance Rated Power (P)</td>
+                    <td id="data-power">---</td>
+                </tr>
+                <tr>
+                    <td>Meter Constant (N)</td>
+                    <td id="data-constant">---</td>
+                </tr>
+                <tr>
+                    <td>Time Elapsed (t)</td>
+                    <td id="data-time">---</td>
+                </tr>
+                <tr>
+                    <td>Disk Revolutions (n)</td>
+                    <td id="data-revolutions">---</td>
+                </tr>
+            </table>
+
+            <h3>Calculation Process</h3>
+            <h4>1. Theoretical Energy Consumed (W<sub>theoretical</sub>)</h4>
+            <p>Calculated using the formula \( W = P \times t \).</p>
+            <div class="formula">
+                W<sub>theoretical</sub> = <span id="calc-power">P</span> &times; <span id="calc-time">t</span> = <span id="calc-w-theoretical">...</span> Joules (J)
+            </div>
+
+            <h4>2. Measured Energy Consumed (W<sub>measured</sub>)</h4>
+            <p>Calculated from the meter reading. 1 kW·h = 3.6 &times; 10<sup>6</sup> J.</p>
+            <div class="formula">
+                W<sub>measured</sub> = (n / N) &times; 3.6 &times; 10<sup>6</sup><br>
+                W<sub>measured</sub> = (<span id="calc-revs">n</span> / <span id="calc-const">N</span>) &times; 3.6 &times; 10<sup>6</sup> = <span id="calc-w-measured">...</span> Joules (J)
+            </div>
+
+            <h3>Conclusion</h3>
+            <p>Compare the values of W<sub>theoretical</sub> and W<sub>measured</sub>. In an ideal scenario, they should be very close. Any discrepancies may be due to minor timing errors or the precision of the simulation's calculations.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // DOM element references
+    const applianceSelect = document.getElementById('applianceSelect');
+    const meterSelect = document.getElementById('meterSelect');
+    const startStopBtn = document.getElementById('startStopBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const meterDisk = document.getElementById('meterDisk');
+    const energyDisplay = document.getElementById('energyDisplay');
+    const meterConstantDisplay = document.getElementById('meterConstantDisplay');
+    const revolutionsDisplay = document.getElementById('revolutionsDisplay');
+    const stopwatchDisplay = document.getElementById('stopwatch');
+
+    // Data log table DOM references
+    const dataPower = document.getElementById('data-power');
+    const dataConstant = document.getElementById('data-constant');
+    const dataTime = document.getElementById('data-time');
+    const dataRevolutions = document.getElementById('data-revolutions');
+
+    // Calculation process DOM references
+    const calcPower = document.getElementById('calc-power');
+    const calcTime = document.getElementById('calc-time');
+    const calcWTheoretical = document.getElementById('calc-w-theoretical');
+    const calcRevs = document.getElementById('calc-revs');
+    const calcConst = document.getElementById('calc-const');
+    const calcWMeasured = document.getElementById('calc-w-measured');
+
+    // State variables
+    let state = {
+        isRunning: false,
+        power: 100, // Power (W)
+        meterConstant: 600, // r/(kW·h)
+        startTime: 0,
+        elapsedTime: 0, // seconds
+        totalRevolutions: 0,
+        currentAngle: 0,
+        animationFrameId: null,
+    };
+
+    // Update the odometer display
+    function updateOdometer(kwhValue) {
+        const displayString = kwhValue.toFixed(1).padStart(7, '0'); // e.g., "00123.4"
+        energyDisplay.innerHTML = ''; // Clear existing digits
+        
+        for (let i = 0; i < displayString.length; i++) {
+            const char = displayString[i];
+            if (char === '.') continue; // Skip the decimal point character
+
+            const digitBox = document.createElement('span');
+            digitBox.className = 'digit-box';
+            digitBox.textContent = char;
+            
+            // The last digit is the decimal part, style it differently
+            if (i === displayString.length - 1) {
+                digitBox.classList.add('decimal');
+            }
+            
+            energyDisplay.appendChild(digitBox);
+        }
+    }
+
+    // Main update loop
+    function update() {
+        if (!state.isRunning) return;
+
+        const now = performance.now();
+        const deltaTime = (now - state.startTime - state.elapsedTime * 1000) / 1000; // delta time in seconds
+        state.elapsedTime += deltaTime;
+
+        // Physics calculations
+        const powerInKW = state.power / 1000;
+        const revsPerSecond = powerInKW * state.meterConstant / 3600;
+        const angleIncrement = revsPerSecond * 360 * deltaTime;
+
+        state.currentAngle += angleIncrement;
+        state.totalRevolutions += revsPerSecond * deltaTime;
+
+        // Update visuals
+        meterDisk.style.transform = `rotate(${state.currentAngle}deg)`;
+        revolutionsDisplay.textContent = state.totalRevolutions.toFixed(2);
+        
+        // Update energy reading
+        const energyInKWH = state.totalRevolutions / state.meterConstant;
+        updateOdometer(energyInKWH);
+
+        // Update stopwatch
+        updateStopwatch();
+        
+        state.animationFrameId = requestAnimationFrame(update);
+    }
+
+    function updateStopwatch() {
+        const totalSeconds = Math.floor(state.elapsedTime);
+        const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+        const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+        const tenths = Math.floor((state.elapsedTime * 10) % 10);
+        stopwatchDisplay.textContent = `${minutes}:${seconds}.${tenths}`;
+    }
+
+    function start() {
+        if (state.isRunning) return;
+        state.isRunning = true;
+        state.startTime = performance.now();
+        
+        startStopBtn.textContent = 'Stop Switch';
+        startStopBtn.classList.add('running');
+        applianceSelect.disabled = true;
+        meterSelect.disabled = true;
+
+        state.animationFrameId = requestAnimationFrame(update);
+    }
+
+    function stop() {
+        if (!state.isRunning) return;
+        state.isRunning = false;
+        cancelAnimationFrame(state.animationFrameId);
+
+        startStopBtn.textContent = 'Start Switch';
+        startStopBtn.classList.remove('running');
+        applianceSelect.disabled = false;
+        meterSelect.disabled = false;
+        
+        fillDataTable();
+    }
+    
+    function reset() {
+        stop();
+        state.elapsedTime = 0;
+        state.totalRevolutions = 0;
+        state.currentAngle = 0;
+        
+        meterDisk.style.transform = 'rotate(0deg)';
+        revolutionsDisplay.textContent = '0.00';
+        updateOdometer(0);
+        stopwatchDisplay.textContent = '00:00.0';
+        
+        // Clear data table and calculations
+        dataPower.textContent = '---';
+        dataConstant.textContent = '---';
+        dataTime.textContent = '---';
+        dataRevolutions.textContent = '---';
+        
+        calcPower.textContent = 'P';
+        calcTime.textContent = 't';
+        calcWTheoretical.textContent = '...';
+        calcRevs.textContent = 'n';
+        calcConst.textContent = 'N';
+        calcWMeasured.textContent = '...';
+
+        // Update initial display based on selections
+        handleApplianceChange();
+        handleMeterChange();
+    }
+
+    function fillDataTable() {
+        const power = state.power;
+        const constant = state.meterConstant;
+        const time = state.elapsedTime;
+        const revolutions = state.totalRevolutions;
+
+        // Fill data table
+        dataPower.textContent = `${power} W`;
+        dataConstant.textContent = `${constant} r/(kW·h)`;
+        dataTime.textContent = `${time.toFixed(2)} s`;
+        dataRevolutions.textContent = revolutions.toFixed(3);
+
+        // Perform calculations
+        // 1. Theoretical value
+        const wTheoretical = power * time;
+        calcPower.textContent = `${power} W`;
+        calcTime.textContent = `${time.toFixed(2)} s`;
+        calcWTheoretical.textContent = `${wTheoretical.toFixed(2)} J`;
+
+        // 2. Measured value
+        const wMeasured = (revolutions / constant) * 3.6e6;
+        calcRevs.textContent = revolutions.toFixed(3);
+        calcConst.textContent = constant;
+        calcWMeasured.textContent = `${wMeasured.toFixed(2)} J`;
+    }
+
+    function handleApplianceChange() {
+        state.power = Number(applianceSelect.value);
+    }
+
+    function handleMeterChange() {
+        state.meterConstant = Number(meterSelect.value);
+        meterConstantDisplay.textContent = `${state.meterConstant} r/(kW·h)`;
+    }
+
+    // Event Listeners
+    startStopBtn.addEventListener('click', () => {
+        if (state.isRunning) {
+            stop();
+        } else {
+            start();
+        }
+    });
+
+    resetBtn.addEventListener('click', reset);
+    applianceSelect.addEventListener('change', handleApplianceChange);
+    meterSelect.addEventListener('change', handleMeterChange);
+
+    // Initialization
+    window.addEventListener('load', reset);
+
+</script>
+
+</body>
+</html>
